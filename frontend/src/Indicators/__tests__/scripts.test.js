@@ -472,32 +472,31 @@ describe('script equivalence', () => {
             barsBySymbol,
         );
         expect(result.error).toBeNull();
-        // Price-scale overlay: every line sits on the main pane, jointly
-        // fitted into the visible candle band.
+        // Price-scale overlay: every line sits on the main pane, anchored
+        // at the chart's close on the first aligned bar.
         expect(result.plots.length).toBe(2);
         expect(result.plots.every(p => p.overlay)).toBe(true);
         expect(result.plots[0].color).toBe('#4fc3f7');
         expect(result.plots[1].color).toBe('#f4c542');
         const closes = DATA.map(d => d.close);
-        const cMin = Math.min(...closes);
-        const cMax = Math.max(...closes);
         const rebased = (bars) => computeBenchmarkLine(bars, times, tolerance, 100);
         const gspc = rebased(barsBySymbol['^GSPC']);
         const ndx = rebased(barsBySymbol['^NDX']);
-        const rebasedValues = [...gspc, ...ndx].filter(v => v != null);
-        const lMin = Math.min(...rebasedValues);
-        const lMax = Math.max(...rebasedValues);
-        const fit = (v) => cMin + (v - lMin) * (cMax - cMin) / (lMax - lMin);
-        const expectedBars = (reb) => reb
-            .map((value, i) => ({ time: times[i], value: value == null ? null : fit(value) }))
+        const anchored = (reb) => {
+            const factor = closes[0] / reb[0];
+            return reb.map(v => v == null ? null : v * factor);
+        };
+        const expectedBars = (reb) => anchored(reb)
+            .map((value, i) => ({ time: times[i], value }))
             .filter(b => b.value !== null);
         expectSameBars(plotOf(result, 'S&P 500'), expectedBars(gspc));
         expectSameBars(plotOf(result, 'NASDAQ 100'), expectedBars(ndx));
-        // The fit keeps both lines inside the candle band.
-        result.plots.forEach(p => p.series.forEach(b => {
-            expect(b.value).toBeGreaterThanOrEqual(cMin);
-            expect(b.value).toBeLessThanOrEqual(cMax);
-        }));
+        // The line starts at the chart's own close and keeps the index's
+        // relative path.
+        expect(result.plots[0].series[0].value).toBeCloseTo(closes[0]);
+        result.plots[0].series.forEach((b, i) => {
+            expect(b.value).toBeCloseTo(closes[0] * (100 + i) / 100);
+        });
         // Legend metadata: each line displays the index's real closes plus
         // the change since the anchor bar (^GSPC closes are 100 + i).
         const gspcLegend = result.plots[0].legend;
@@ -506,7 +505,7 @@ describe('script equivalence', () => {
         expect(gspcLegend.byTime.size).toBe(times.length);
     });
 
-    it('benchmark starts at the first visible bar and fits the visible candles (visibleWindow)', () => {
+    it('benchmark starts at the first visible bar anchored at the close (visibleWindow)', () => {
         const times = DATA.map(d => d.time);
         const diffs = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b);
         const tolerance = diffs[diffs.length >> 1] / 2;
@@ -521,18 +520,14 @@ describe('script equivalence', () => {
             barsBySymbol, {}, { fromTime: times[anchor], toTime: null },
         );
         expect(result.error).toBeNull();
-        // The line is null before the visible window and fitted with one
-        // affine map into the candle band over it.
+        // The line is null before the visible window and anchored at the
+        // chart's close on the visible anchor bar from there on.
         const b = computeBenchmarkLine(barsBySymbol['^GSPC'], times, tolerance, 100);
-        const closes = DATA.slice(anchor).map(d => d.close);
-        const cMin = Math.min(...closes);
-        const cMax = Math.max(...closes);
-        const rebased = b.slice(anchor).filter(v => v != null);
-        const lMin = Math.min(...rebased);
-        const lMax = Math.max(...rebased);
+        const closes = DATA.map(d => d.close);
+        const factor = closes[anchor] / b[anchor];
         const expected = b
             .map((v, i) => i >= anchor && v != null
-                ? { time: times[i], value: cMin + (v - lMin) * (cMax - cMin) / (lMax - lMin) }
+                ? { time: times[i], value: v * factor }
                 : null)
             .filter(x => x != null);
         expectSameBars(plotOf(result, 'S&P 500'), expected);
@@ -545,7 +540,7 @@ describe('script equivalence', () => {
         expect(legend.byTime.get(times[times.length - 1])).toBe(100 + times.length - 1);
     });
 
-    it('benchmark lines fit the candles when the index diverges', () => {
+    it('benchmark line keeps the index relative path when the index diverges', () => {
         const times = [0, 1, 2, 3].map(i => 1700000000 + i * 86400);
         const data = times.map((t, i) => ({
             time: t, open: 100 - 10 * i, high: 101 - 10 * i, low: 99 - 10 * i, close: 100 - 10 * i, volume: 1,
@@ -557,16 +552,14 @@ describe('script equivalence', () => {
             barsBySymbol,
         );
 
-        // Stock slides 100 -> 70 while the index rises: the old anchored
-        // line (100 -> 130) would stretch the price scale; the fitted line
-        // lies inside the candle band (index low maps to the lowest close,
-        // index high to the highest).
+        // Stock slides 100 -> 70 while the index rises: the line starts at
+        // the stock's close and traces the index's own relative path
+        // (100 -> 130).
         const rising = runBench({ '^GSPC': times.map((t, i) => ({ time: t, close: 100 + 10 * i })) });
         expect(rising.error).toBeNull();
-        expectSameBars(plotOf(rising, 'S&P 500'), times.map((t, i) => ({ time: t, value: 70 + 10 * i })));
+        expectSameBars(plotOf(rising, 'S&P 500'), times.map((t, i) => ({ time: t, value: 100 + 10 * i })));
 
-        // Flat index: the fit degenerates, the line falls back to
-        // anchoring at the stock's close.
+        // Flat index: the line stays at the stock's close.
         const flat = runBench({ '^GSPC': times.map(t => ({ time: t, close: 55 })) });
         expect(flat.error).toBeNull();
         expectSameBars(plotOf(flat, 'S&P 500'), times.map(t => ({ time: t, value: 100 })));
