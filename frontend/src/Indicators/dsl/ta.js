@@ -8,7 +8,7 @@
  */
 import { computeRSI } from '../rsi';
 import { computeMACD } from '../macd';
-import { computeATR } from '../atr';
+import { computeATR, computeATRPercent } from '../atr';
 import { computeBollingerBands } from '../bollinger';
 import { computeStochastic } from '../stoch';
 import { computeSuperTrend } from '../supertrend';
@@ -145,6 +145,8 @@ export function buildTa(data, barsBySymbol = {}) {
             return { k: align(res.k), d: align(res.d) };
         },
         atr: (length = 14) => align(computeATR(data, { length })),
+        // Percent ATR: true range over prior close, SMA-smoothed.
+        atrPercent: (length = 21) => align(computeATRPercent(data, { length })),
         // Estimated bought volume per bar (close position in range).
         buyVolume: () => align(computeBuyVolume(data)),
         // Quarterly EPS reports snapped onto this chart's bars: aligned

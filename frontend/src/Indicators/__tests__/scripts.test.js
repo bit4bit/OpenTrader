@@ -13,7 +13,7 @@ import { computeMACD } from '../macd';
 import { computeBollingerBands } from '../bollinger';
 import { computeStochastic } from '../stoch';
 import { computeSuperTrend } from '../supertrend';
-import { computeATR } from '../atr';
+import { computeATR, computeATRPercent } from '../atr';
 import { computeADL } from '../adl';
 import { computeVWAP } from '../vwap';
 import { computeW52 } from '../w52';
@@ -124,6 +124,17 @@ describe('script equivalence', () => {
 
     it('atr', () => {
         expectSameBars(plotOf(run('atr', { length: 14 }), 'ATR'), computeATR(DATA, { length: 14 }));
+    });
+
+    it('atr_pct', () => {
+        const config = { length: 21, showLevels: false, color: '#123456' };
+        expectSameBars(plotOf(run('atr_pct', config), 'ATR%'), computeATRPercent(DATA, { length: 21 }));
+        // The 5%/7% quality levels plot as two extra dashed guides.
+        const withLevels = run('atr_pct', { ...config, showLevels: true });
+        expect(withLevels.plots).toHaveLength(3);
+        expect(withLevels.plots[1].title).toBe('5%');
+        expect(withLevels.plots[1].lineStyle).toBe(2);
+        expect(withLevels.plots[2].title).toBe('7%');
     });
 
     it('ad', () => {

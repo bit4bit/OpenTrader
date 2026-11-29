@@ -12,6 +12,7 @@ export function indicatorLabel(groupType, ind, idx) {
         case 'stoch': return `Stoch (${ind.length}, ${ind.dLength})`;
         case 'supertrend': return `Supertrend (${ind.atrLength}, ${ind.factor})`;
         case 'atr': return `ATR (${ind.length})`;
+        case 'atr_pct': return `ATR % (${ind.length})`;
         case 'ichimoku': return 'Ichimoku Cloud';
         case 'tsi': return `TSI (${ind.longLength}, ${ind.shortLength}, ${ind.signalLength})`;
         case 'ad': return 'Accum/Dist';

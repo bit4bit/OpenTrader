@@ -252,6 +252,26 @@ const SCRIPTS = {
         ],
         body: "plot(ta.atr(length), { title: 'ATR ' + length, color, overlay: false })",
     },
+    atr_pct: {
+        title: 'ATR %',
+        id: 'atr-pct-main',
+        pane: true,
+        fields: [
+            { key: 'length', label: 'Length', type: 'int', default: 21, min: 1, max: 500 },
+            { key: 'showLevels', label: 'Show 5%/7% Levels', type: 'bool', default: true },
+            { key: 'color', label: 'Color', type: 'color', default: '#ff5252' },
+        ],
+        // Percent ATR: daily true range as a percent of the prior close,
+        // simple-averaged over the length. The dashed levels mark common
+        // quality bands: <=5% calm, 5-7% borderline, >7% junk.
+        body: [
+            "plot(ta.atrPercent(length), { title: 'ATR% ' + length, color, overlay: false })",
+            'if (showLevels) {',
+            "    plot(time.map(() => 5), { title: '5%', color: 'rgba(255,255,255,0.1)', overlay: false, lineStyle: 'dashed' })",
+            "    plot(time.map(() => 7), { title: '7%', color: 'rgba(255,255,255,0.1)', overlay: false, lineStyle: 'dashed' })",
+            '}',
+        ].join('\n'),
+    },
     ad: {
         title: 'Accumulation/Distribution',
         id: 'ad-main',

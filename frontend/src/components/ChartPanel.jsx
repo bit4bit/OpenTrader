@@ -48,6 +48,7 @@ const formatLegendValue = (val, type, ind = null, pctShares = false) => {
         return formatVolumeValue(val);
     }
     if (type === 'trading_activity') return formatVolumeValue(val);
+    if (type === 'atr_pct') return val != null ? val.toFixed(2) + '%' : '';
     return val.toFixed(2);
 };
 const formatVolumeChange = ({ delta, percent }) =>

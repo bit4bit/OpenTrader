@@ -8,6 +8,15 @@ function isValid(val) {
 }
 
 /**
+ * Session true range measured against the prior close: a gap up extends the
+ * range down to the prior close (not the intraday low), a gap down up to it
+ * (not the intraday high).
+ */
+export function trueRange(high, low, prevClose) {
+    return Math.max(high - low, Math.abs(high - prevClose), Math.abs(low - prevClose));
+}
+
+/**
  * Compute ATR using Wilder's Smoothing.
  *
  * @param {Array} data - Array of OHLCV objects
@@ -31,11 +40,7 @@ export function computeATR(data, settings) {
 
         if (!isValid(high) || !isValid(low) || !isValid(data[i].close) || !isValid(prevClose)) continue;
 
-        tr[i] = Math.max(
-            high - low,
-            Math.abs(high - prevClose),
-            Math.abs(low - prevClose)
-        );
+        tr[i] = trueRange(high, low, prevClose);
     }
 
     // 2. Calculate initial ATR (SMA of first 'length' TR values)
@@ -73,5 +78,36 @@ export function computeATR(data, settings) {
         }
     }
 
+    return results;
+}
+
+/**
+ * ATR as a percent of the prior close, simple-averaged over the length:
+ * how far a stock swings per session relative to its price. Unlike
+ * computeATR the output is a percentage (a 5% swing reads as 5, not
+ * 0.05) and the smoothing is an SMA, not Wilder's.
+ *
+ * @param {Array} data - Array of OHLCV objects
+ * @param {Object} settings - Indicator settings: { length }
+ * @returns {Array} - Array of { time, value } in percent
+ */
+export function computeATRPercent(data, settings) {
+    const { length = 21 } = settings;
+    if (!data || data.length <= length) return [];
+
+    // The first bar has no prior close to measure against, so its window
+    // can never produce a reading.
+    const pct = data.map((bar, i) => {
+        const prevClose = i > 0 ? data[i - 1].close : null;
+        if (!isValid(bar.high) || !isValid(bar.low) || !isValid(prevClose) || prevClose <= 0) return null;
+        return trueRange(bar.high, bar.low, prevClose) / prevClose * 100;
+    });
+
+    const results = [];
+    for (let i = length - 1; i < data.length; i++) {
+        const window = pct.slice(i - length + 1, i + 1);
+        if (window.some(v => v === null)) continue;
+        results.push({ time: data[i].time, value: window.reduce((a, b) => a + b, 0) / length });
+    }
     return results;
 }
