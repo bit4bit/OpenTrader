@@ -15,6 +15,7 @@ from .providers import symbol_info
 from .providers import quote as quote_provider
 from .providers import earnings as earnings_provider
 from . import history_service
+from . import history_store
 from . import trendline
 from . import candle_crossings
 from . import sma
@@ -645,6 +646,29 @@ class TickerHistory(APIView):
         if not rows:
             return Response({'error': 'No data found'}, status=status.HTTP_404_NOT_FOUND)
         return Response(rows)
+
+
+class HistoryClean(APIView):
+    """Delete the stored history of a symbol so it is refetched from the
+    provider on the next request."""
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request):
+        symbol = request.query_params.get('symbol')
+        provider_name = request.query_params.get('provider') or None
+        interval = request.query_params.get('interval') or None
+
+        if not symbol:
+            return Response({'error': 'Symbol is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+        deleted = history_store.delete_history(symbol, provider=provider_name, interval=interval)
+        logger.info(
+            'Cleaned history of %s: %s bars (provider=%s, interval=%s, user=%s)',
+            symbol, deleted, provider_name, interval, request.user.username)
+        return Response({
+            'symbol': symbol, 'provider': provider_name,
+            'interval': interval, 'deleted_bars': deleted,
+        })
 
 
 class TrendlineAnalysis(APIView):

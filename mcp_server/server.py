@@ -462,6 +462,22 @@ async def delete_indicator(indicator_id: int, ctx: Context = None) -> None:
 
 @mcp.tool()
 @api_tool
+async def clean_history(
+    symbol: str,
+    provider: str | None = None,
+    interval: str | None = None,
+    ctx: Context = None,
+) -> dict:
+    """Delete a symbol's stored chart history (bars and coverage) so the
+    next request refetches it fresh from the provider. Default cleans
+    every provider and interval of the symbol; narrow it with provider
+    and/or interval. Returns the number of deleted bars."""
+    return await api.clean_history(
+        session_token(ctx), symbol, provider=provider, interval=interval)
+
+
+@mcp.tool()
+@api_tool
 async def measure_trendline(
     symbol: str,
     interval: str,

@@ -1,9 +1,10 @@
 from django.urls import path
-from .views import TickerSearch, TickerHistory, TrendlineAnalysis, CandleCrossings, SmaSeries, LoginView, SessionListCreate, SessionDetail, SessionClone, ProviderSymbols, ProviderConfig, IndicatorListCreate, IndicatorDetail, FolderListCreate, FolderDetail, PreferenceView, IndexMembership, SymbolInfo, SymbolQuote, SymbolEarnings, PositionListCreate, PositionDetail, NoteListCreate, NoteDetail
+from .views import TickerSearch, TickerHistory, HistoryClean, TrendlineAnalysis, CandleCrossings, SmaSeries, LoginView, SessionListCreate, SessionDetail, SessionClone, ProviderSymbols, ProviderConfig, IndicatorListCreate, IndicatorDetail, FolderListCreate, FolderDetail, PreferenceView, IndexMembership, SymbolInfo, SymbolQuote, SymbolEarnings, PositionListCreate, PositionDetail, NoteListCreate, NoteDetail
 
 urlpatterns = [
     path('search/', TickerSearch.as_view(), name='ticker-search'),
     path('history/', TickerHistory.as_view(), name='ticker-history'),
+    path('history/clean/', HistoryClean.as_view(), name='history-clean'),
     path('trendline/', TrendlineAnalysis.as_view(), name='trendline'),
     path('line-crosses/', CandleCrossings.as_view(), name='line-crosses'),
     path('sma/', SmaSeries.as_view(), name='sma'),

@@ -13,7 +13,11 @@ forwarding to the Django REST API (`market/views.py`), exposed over MCP
 `update_preferences`, `list_positions`, `create_position`,
 `update_position`, `delete_position`, `list_indicators`,
 `get_indicator`, `create_indicator`, `update_indicator`,
-`delete_indicator`
+`delete_indicator`, `clean_history`
+
+`clean_history(symbol)` deletes a symbol's stored chart history so the
+next request refetches it fresh from the provider; narrow it with
+`provider` and/or `interval`.
 
 Session tools return a `layout_summary` (chart ids, symbols/intervals/
 types and descriptions) instead of the full layout JSON;

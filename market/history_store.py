@@ -70,6 +70,26 @@ def upsert_bars(provider, symbol, interval, bars):
     )
 
 
+def delete_history(symbol, provider=None, interval=None):
+    """Drop every stored bar and coverage record of a symbol so the next
+    request refetches the whole range from the provider.
+
+    Optional provider/interval narrow the deletion to one history key.
+    """
+    bars = Bar.objects.filter(symbol=symbol)
+    coverage = BarCoverage.objects.filter(symbol=symbol)
+    if provider is not None:
+        bars = bars.filter(provider=provider)
+        coverage = coverage.filter(provider=provider)
+    if interval is not None:
+        bars = bars.filter(interval=interval)
+        coverage = coverage.filter(interval=interval)
+    with transaction.atomic():
+        coverage.delete()
+        deleted, _ = bars.delete()
+    return deleted
+
+
 def uncovered_segments(provider, symbol, interval, start, end):
     """Sub-ranges of [start, end) never fetched from the provider yet."""
     segments = []

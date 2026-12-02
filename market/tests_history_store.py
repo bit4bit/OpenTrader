@@ -12,7 +12,9 @@ their migrations run for real; nothing external is touched):
 - coverage windows union-merge, including touching ones, and recording
   the same window twice is idempotent;
 - bars and coverage are keyed by (provider, symbol, interval): the same
-  symbol under another provider stays a separate history.
+  symbol under another provider stays a separate history;
+- delete_history drops a symbol's bars and coverage (optionally one
+  provider/interval key only) while other histories survive.
 """
 from django.test import TestCase
 
@@ -131,3 +133,43 @@ class CoverageTests(TestCase):
         self.assertEqual(
             history_store.uncovered_segments('yahoo', 'RBRK', '1wk', 1000, 2000),
             [(1000, 2000)])
+
+
+class DeleteHistoryTests(TestCase):
+    def test_drops_bars_and_coverage_of_the_symbol(self):
+        history_store.upsert_bars('yahoo', 'RBRK', '1d', [bar(t, 10.0) for t in (100, 101)])
+        history_store.upsert_bars('yahoo', 'RBRK', '1wk', [bar(200, 20.0)])
+        history_store.record_coverage('yahoo', 'RBRK', '1d', 100, 300)
+        deleted = history_store.delete_history('RBRK')
+        self.assertEqual(deleted, 3)
+        self.assertEqual(history_store.stored_bars('yahoo', 'RBRK', '1d'), [])
+        self.assertEqual(history_store.stored_bars('yahoo', 'RBRK', '1wk'), [])
+        self.assertEqual(
+            history_store.uncovered_segments('yahoo', 'RBRK', '1d', 100, 300),
+            [(100, 300)])
+
+    def test_other_symbols_survive(self):
+        history_store.upsert_bars('yahoo', 'RBRK', '1d', [bar(100, 10.0)])
+        history_store.upsert_bars('yahoo', 'OTHER', '1d', [bar(100, 20.0)])
+        deleted = history_store.delete_history('RBRK')
+        self.assertEqual(deleted, 1)
+        self.assertEqual(len(history_store.stored_bars('yahoo', 'OTHER', '1d')), 1)
+
+    def test_provider_and_interval_narrow_the_deletion(self):
+        history_store.upsert_bars('yahoo', 'RBRK', '1d', [bar(100, 10.0)])
+        history_store.upsert_bars('kraken', 'RBRK', '1d', [bar(100, 20.0)])
+        history_store.upsert_bars('yahoo', 'RBRK', '1wk', [bar(100, 30.0)])
+        history_store.record_coverage('yahoo', 'RBRK', '1d', 0, 500)
+        deleted = history_store.delete_history('RBRK', provider='yahoo', interval='1d')
+        self.assertEqual(deleted, 1)
+        self.assertEqual(len(history_store.stored_bars('kraken', 'RBRK', '1d')), 1)
+        self.assertEqual(len(history_store.stored_bars('yahoo', 'RBRK', '1wk')), 1)
+        self.assertEqual(
+            history_store.uncovered_segments('yahoo', 'RBRK', '1d', 0, 500),
+            [(0, 500)])
+        self.assertEqual(
+            history_store.uncovered_segments('yahoo', 'RBRK', '1wk', 0, 500),
+            [(0, 500)])
+
+    def test_unknown_symbol_deletes_nothing(self):
+        self.assertEqual(history_store.delete_history('NOPE'), 0)

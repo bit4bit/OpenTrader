@@ -11,8 +11,11 @@ import time
 from unittest import mock
 
 import pandas as pd
+from django.contrib.auth.models import User
 from django.test import TestCase
+from rest_framework.authtoken.models import Token
 
+from market import history_store
 from market.providers import registry
 from market.providers import index_membership
 from market.providers import symbol_info
@@ -487,6 +490,28 @@ class HistoryApiBehavior(ProviderScenarioTestCase):
         with kraken_http(asset_pairs=kraken_asset_pairs(), ohlc={'error': [], 'result': {}}):
             response = self.client.get('/api/history/', {'symbol': 'XBT/USD', 'interval': '1m'})
         self.assertEqual(response.status_code, 404)
+
+    def test_clean_requires_authentication(self):
+        self.given_config({'kraken': {}})
+        response = self.client.delete('/api/history/clean/?symbol=XBT/USD')
+        self.assertEqual(response.status_code, 401)
+
+    def test_clean_drops_the_stored_history(self):
+        self.given_config({'kraken': {}})
+        with kraken_http():
+            self.client.get('/api/history/', {'symbol': 'XBT/USD', 'interval': '1m'})
+        self.assertTrue(history_store.has_bars('kraken', 'XBT/USD', '1m'))
+
+        token = Token.objects.create(user=User.objects.create_user('trader'))
+        response = self.client.delete(
+            '/api/history/clean/?symbol=XBT/USD',
+            HTTP_AUTHORIZATION=f'Token {token.key}')
+        self.assertEqual(response.status_code, 200)
+        self.assertGreater(response.json()['deleted_bars'], 0)
+        self.assertFalse(history_store.has_bars('kraken', 'XBT/USD', '1m'))
+        self.assertEqual(
+            history_store.uncovered_segments('kraken', 'XBT/USD', '1m', 0, 10**12),
+            [(0, 10**12)])
 
 
 class SearchApiBehavior(ProviderScenarioTestCase):

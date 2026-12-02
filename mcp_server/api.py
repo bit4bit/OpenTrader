@@ -188,6 +188,15 @@ async def delete_indicator(token, indicator_id):
     return await request('DELETE', f'/api/indicators/{indicator_id}/', token)
 
 
+async def clean_history(token, symbol, provider=None, interval=None):
+    params = {'symbol': symbol}
+    if provider is not None:
+        params['provider'] = provider
+    if interval is not None:
+        params['interval'] = interval
+    return await request('DELETE', '/api/history/clean/', token, params=params)
+
+
 async def trendline(token, symbol, interval, start, end, anchor='close', provider=None):
     params = {'symbol': symbol, 'interval': interval, 'start': start,
               'end': end, 'anchor': anchor}
