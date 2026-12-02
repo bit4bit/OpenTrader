@@ -561,6 +561,23 @@ const Chart = ({
                     entry.title = p.title;
                     entry.color = p.color;
                     entry.legend = p.legend;
+                    // Decorative base level on the plot's pane (e.g. the
+                    // relative strength base). lineStyle 2 = dashed.
+                    if (p.baseLine != null) {
+                        const options = {
+                            price: p.baseLine,
+                            color: p.color,
+                            lineStyle: 2,
+                            lineWidth: 1,
+                            axisLabelVisible: true,
+                            title: '',
+                        };
+                        if (entry.priceLine) entry.priceLine.applyOptions(options);
+                        else entry.priceLine = engine.addPriceLine(entry.series, options);
+                    } else if (entry.priceLine) {
+                        engine.removePriceLine(entry.series, entry.priceLine);
+                        entry.priceLine = null;
+                    }
                 });
 
                 if (res.fills.length > 0 && res.plots.every(p => p.overlay)) {

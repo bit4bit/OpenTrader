@@ -47,6 +47,11 @@
 //     addLineSeries(options, paneIndex) -> handle
 //     addHistogramSeries(options, paneIndex) -> handle
 //     removeSeries(handle)
+//     addPriceLine(handle, { price, color, lineStyle, lineWidth,
+//                            axisLabelVisible }) -> { applyOptions }
+//       // horizontal level line on the handle's pane; decorative, does
+//       // not feed the legend, crosshair or autoscale
+//     removePriceLine(handle, priceLine)
 //
 //   Crosshair
 //     setMagnet(enabled)

@@ -441,6 +441,10 @@ export function createChartGpuEngine(container, { timeFormatter } = {}) {
             // Documented limits: see the header note.
             setMagnet() {},
             setCrosshairColor() {},
+            // Base-level price lines are decorative overlays; the GPU
+            // adapter does not draw them.
+            addPriceLine() { return { applyOptions() {} }; },
+            removePriceLine() {},
 
             setCrosshairPosition(price, time) {
                 chart.setInteractionX(time * 1000);

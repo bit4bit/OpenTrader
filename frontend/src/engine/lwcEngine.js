@@ -220,6 +220,14 @@ export function createLwcEngine(container, { timeFormatter } = {}) {
             try { chart.removeSeries(handle.native ?? handle); } catch { /* series already gone */ }
         },
 
+        addPriceLine: (handle, options) => {
+            const line = handle.native.createPriceLine(options);
+            return { native: line, applyOptions: (o) => line.applyOptions(o) };
+        },
+        removePriceLine: (handle, priceLine) => {
+            try { handle.native.removePriceLine(priceLine.native); } catch { /* line already gone */ }
+        },
+
         setMagnet: (enabled) => chart.applyOptions({
             crosshair: { mode: enabled ? CrosshairMode.Magnet : CrosshairMode.Normal },
         }),

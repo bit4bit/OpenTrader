@@ -481,8 +481,10 @@ const SCRIPTS = {
         ],
         // Chart close / reference close, rebased so the first shared bar is
         // the base: the line tracks outperformance against the reference
-        // symbol (e.g. 100 = equal performance since the start).
-        body: "plot(ta.relativeStrength(reference, baseValue), { title: 'RS vs ' + reference, color, overlay: false, lineWidth: 2 })",
+        // symbol (e.g. 100 = equal performance since the start). The base
+        // level rides as a price line so crossings are easy to spot
+        // without touching the pane's values or scale.
+        body: "plot(ta.relativeStrength(reference, baseValue), { title: 'RS vs ' + reference, color, overlay: false, lineWidth: 2, baseLine: baseValue })",
     },
     smi: {
         title: 'Simple Market Index',

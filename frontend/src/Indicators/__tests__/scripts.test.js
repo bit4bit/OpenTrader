@@ -590,6 +590,8 @@ describe('script equivalence', () => {
         expect(result.error).toBeNull();
         expect(result.plots[0].overlay).toBe(false);
         expect(result.plots[0].color).toBe('#ab47bc');
+        // The base level rides on the plot as a price line, not a series.
+        expect(result.plots[0].baseLine).toBe(100);
         const expected = computeRelativeStrength(
             DATA.map(d => d.close),
             times.map((_, i) => 50 + i),

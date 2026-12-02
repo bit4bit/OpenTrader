@@ -160,7 +160,7 @@ export function discoverInputs(code) {
 /**
  * Run a script against OHLCV data with resolved input values; returns
  * { plots: [{title, color, style, lineStyle, overlay, series,
- *            legend: {byTime, base} | null}],
+ *            legend: {byTime, base} | null, baseLine}],
  *   fills: [{a, b, color, colorAlt}],  // a/b = indices into plots
  *   histograms: [{bins, color}],       // price-by-volume profiles
  *   error }.
@@ -184,6 +184,9 @@ export function runScript(code, data, values = {}, barsBySymbol = {}, symbolInfo
             overlay: p.overlay !== false,
             lastValueVisible: p.lastValueVisible,
             priceLineVisible: p.priceLineVisible,
+            // Horizontal level line drawn on this plot's pane (e.g. the
+            // relative strength base): null = none.
+            baseLine: typeof p.baseLine === 'number' ? p.baseLine : null,
             series: toBars(p.series, times, p.colors),
             legend: renderLegend(p.legend, times),
         }));
