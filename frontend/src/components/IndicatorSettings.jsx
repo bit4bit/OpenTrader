@@ -38,7 +38,9 @@ const ScriptSettings = ({ fields, values = {}, disabled = false, onChange, scrip
                         type="text"
                         disabled={disabled}
                         value={values[field.key] ?? field.default}
-                        onChange={(e) => onChange(field.key, e.target.value)}
+                        onChange={(e) => onChange(field.key, field.uppercase
+                            ? e.target.value.toUpperCase()
+                            : e.target.value)}
                     />
                 )}
                 {field.type === 'string' && field.options && (

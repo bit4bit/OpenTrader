@@ -22,6 +22,7 @@ import { computeVolumeProfile } from '../volumeProfile';
 import { computeMarketIndex } from '../marketIndex';
 import { computeAdvanceDecline } from '../advanceDecline';
 import { computeBenchmarkLine, alignedIndexCloses } from '../benchmarkIndex';
+import { computeRelativeStrength } from '../relativeStrength';
 import { computeBuyVolume } from '../tradingActivity';
 import { snapEarningsReports } from '../../chart/earningsBars';
 
@@ -228,5 +229,16 @@ export function buildTa(data, barsBySymbol = {}) {
         // legends that display the foreign price next to a rebased line.
         foreignCloses: (symbol) =>
             alignedIndexCloses(barsBySymbol[symbol], times, maxDistance),
+
+        // Chart close / foreign close, rebased so the first shared bar is
+        // baseValue: above it the chart outperformed the reference symbol.
+        // As-of alignment keeps daily references continuous on intraday
+        // charts, like the benchmark line.
+        relativeStrength: (symbol, baseValue = 100) =>
+            computeRelativeStrength(
+                data.map(d => d.close),
+                alignedIndexCloses(barsBySymbol[symbol], times, maxDistance),
+                baseValue,
+            ),
     };
 }

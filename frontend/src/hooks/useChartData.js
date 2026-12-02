@@ -179,15 +179,16 @@ export function useChartData(symbol, provider, interval, { refreshTick = 0, refr
     return { data, loading, loadingMore, error, unsupported, handleVisibleLogicalRangeChange, loadUntil };
 }
 
-const MULTI_SYMBOL_TYPES = ['smi', 'adline', 'benchmark'];
+const MULTI_SYMBOL_TYPES = ['smi', 'adline', 'benchmark', 'relstr'];
 
 // Symbols whose history pane indicators need beyond the chart's own data:
-// SMI constituents, A/D Line symbols and benchmark indexes. Keyed into one
-// fetch pass.
+// SMI constituents, A/D Line symbols, benchmark indexes and the relative
+// strength reference. Keyed into one fetch pass.
 const multiSymbolKey = (indicators) => indicators
     .filter(i => i.visible && MULTI_SYMBOL_TYPES.includes(i.type))
     .flatMap(i => {
         if (i.type === 'smi' || i.type === 'adline') return i.constituents || [];
+        if (i.type === 'relstr') return [i.reference];
         return i.indexes || [];
     })
     .filter(e => e.enabled !== false && e.symbol)

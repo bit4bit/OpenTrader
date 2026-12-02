@@ -25,6 +25,7 @@ export function indicatorLabel(groupType, ind, idx) {
             : `AVWAP ${ind.anchorDate}`;
         case 'smi': return `SMI (${(ind.constituents || []).length} symbols)`;
         case 'benchmark': return `Benchmark (${(ind.indexes || []).filter(ix => ix.enabled !== false).length} indexes)`;
+        case 'relstr': return `RS (${ind.reference})`;
         case 'w52': return `52W High/Low (${ind.basis === 'close' ? 'Close' : 'Highs/Lows'})`;
         case 'price_level': return `Price Level (${ind.length} ${ind.unit})`;
         case 'volume': return 'Volume';

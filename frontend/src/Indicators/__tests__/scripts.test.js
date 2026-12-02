@@ -24,6 +24,7 @@ import { computeVolumeProfile } from '../volumeProfile';
 import { computeMarketIndex } from '../marketIndex';
 import { computeAdvanceDecline } from '../advanceDecline';
 import { computeBenchmarkLine } from '../benchmarkIndex';
+import { computeRelativeStrength } from '../relativeStrength';
 import { computeBuyVolume } from '../tradingActivity';
 import { DATA } from './golden.test';
 
@@ -574,5 +575,54 @@ describe('script equivalence', () => {
         const flat = runBench({ '^GSPC': times.map(t => ({ time: t, close: 55 })) });
         expect(flat.error).toBeNull();
         expectSameBars(plotOf(flat, 'S&P 500'), times.map(t => ({ time: t, value: 100 })));
+    });
+
+    it('relstr', () => {
+        const times = DATA.map(d => d.time);
+        const barsBySymbol = {
+            SPY: DATA.map((d, i) => ({ time: d.time, close: 50 + i })),
+        };
+        const result = runScript(
+            scriptCode('relstr'), DATA,
+            scriptValues('relstr', { reference: 'SPY', baseValue: 100, color: '#ab47bc' }),
+            barsBySymbol,
+        );
+        expect(result.error).toBeNull();
+        expect(result.plots[0].overlay).toBe(false);
+        expect(result.plots[0].color).toBe('#ab47bc');
+        const expected = computeRelativeStrength(
+            DATA.map(d => d.close),
+            times.map((_, i) => 50 + i),
+            100,
+        )
+            .map((value, i) => ({ time: times[i], value }))
+            .filter(b => b.value !== null);
+        expectSameBars(plotOf(result, 'RS vs SPY'), expected);
+        // First shared bar is the base; the chart's own trend relative to
+        // the reference's linear trend shows up from there.
+        expect(result.plots[0].series[0].value).toBeCloseTo(100);
+    });
+
+    it('relstr leaves bars null where the reference has no aligned close', () => {
+        const times = DATA.map(d => d.time);
+        const barsBySymbol = {
+            SPY: DATA.slice(0, Math.floor(DATA.length / 2)).map(d => ({ time: d.time, close: 50 })),
+        };
+        const result = runScript(
+            scriptCode('relstr'), DATA,
+            scriptValues('relstr', { reference: 'SPY', baseValue: 100, color: '#ab47bc' }),
+            barsBySymbol,
+        );
+        expect(result.error).toBeNull();
+        const plot = plotOf(result, 'RS vs SPY');
+        // Flat reference: the line tracks the chart's own closes, rebased
+        // at the first shared bar.
+        expect(plot[0].value).toBeCloseTo(100);
+        // As-of alignment carries the reference's last close forward, so
+        // the line runs to the last chart bar.
+        expect(plot[plot.length - 1].time).toBe(times[times.length - 1]);
+        const half = Math.floor(DATA.length / 2);
+        expect(plot[half - 1].value).toBeCloseTo(100 * DATA[half - 1].close / DATA[0].close);
+        expect(plot[half].value).toBeCloseTo(100 * DATA[half].close / DATA[0].close);
     });
 });

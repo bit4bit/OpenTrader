@@ -9,7 +9,7 @@
  */
 import { scriptPaneType } from './scripts';
 
-export const PANE_ORDER = ['volume', 'trading_activity', 'rsi', 'stoch', 'macd', 'atr', 'atr_pct', 'tsi', 'ad', 'adline', 'pe', 'earnings', 'smi'];
+export const PANE_ORDER = ['volume', 'trading_activity', 'rsi', 'stoch', 'macd', 'atr', 'atr_pct', 'tsi', 'ad', 'adline', 'pe', 'earnings', 'smi', 'relstr'];
 
 /**
  * Given the indicators array, return the active pane types in canonical order.

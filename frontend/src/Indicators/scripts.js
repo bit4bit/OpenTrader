@@ -470,6 +470,20 @@ const SCRIPTS = {
             "plot(e.estimate, { title: 'EPS Estimate', color: estimateColor, overlay: false, lineStyle: 'dashed', lineWidth: 1, lastValueVisible: false, priceLineVisible: false })",
         ].join('\n'),
     },
+    relstr: {
+        title: 'Relative Strength',
+        id: 'relstr-main',
+        pane: true,
+        fields: [
+            { key: 'reference', label: 'Reference Symbol', type: 'string', uppercase: true, default: 'SPY' },
+            { key: 'baseValue', label: 'Base', type: 'int', default: 100, min: 1 },
+            { key: 'color', label: 'Color', type: 'color', default: '#ab47bc' },
+        ],
+        // Chart close / reference close, rebased so the first shared bar is
+        // the base: the line tracks outperformance against the reference
+        // symbol (e.g. 100 = equal performance since the start).
+        body: "plot(ta.relativeStrength(reference, baseValue), { title: 'RS vs ' + reference, color, overlay: false, lineWidth: 2 })",
+    },
     smi: {
         title: 'Simple Market Index',
         id: 'smi-main',
