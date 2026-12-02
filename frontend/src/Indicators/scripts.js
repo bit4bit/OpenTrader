@@ -475,7 +475,7 @@ const SCRIPTS = {
         id: 'relstr-main',
         pane: true,
         fields: [
-            { key: 'reference', label: 'Reference Symbol', type: 'string', uppercase: true, default: 'SPY' },
+            { key: 'reference', label: 'Reference Symbol', type: 'string', uppercase: true, default: '^GSPC' },
             { key: 'baseValue', label: 'Base', type: 'int', default: 100, min: 1 },
             { key: 'color', label: 'Color', type: 'color', default: '#ab47bc' },
         ],
