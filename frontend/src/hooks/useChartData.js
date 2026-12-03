@@ -188,7 +188,7 @@ const multiSymbolKey = (indicators) => indicators
     .filter(i => i.visible && MULTI_SYMBOL_TYPES.includes(i.type))
     .flatMap(i => {
         if (i.type === 'smi' || i.type === 'adline') return i.constituents || [];
-        if (i.type === 'relstr') return [i.reference];
+        if (i.type === 'relstr') return [{ symbol: i.reference }];
         return i.indexes || [];
     })
     .filter(e => e.enabled !== false && e.symbol)

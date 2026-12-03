@@ -8,6 +8,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import axios from 'axios';
 import { useMarketIndexData } from '../useChartData';
 
 vi.mock('axios', () => ({
@@ -52,6 +53,34 @@ describe('useMarketIndexData', () => {
 
         expect(identities.length).toBe(4);
         expect(new Set(identities).size).toBe(1);
+
+        act(() => { root.unmount(); });
+        container.remove();
+    });
+
+    it('fetches the relative strength reference symbol with the chart interval', async () => {
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        const root = createRoot(container);
+        const indicators = [{ type: 'relstr', visible: true, reference: '^GSPC' }];
+
+        const Probe = () => {
+            useMarketIndexData(indicators, '1d');
+            return null;
+        };
+        await act(async () => {
+            root.render(<Probe />);
+        });
+        await act(async () => {
+            await new Promise(resolve => setTimeout(resolve, 500));
+        });
+
+        // The reference rides the same fetch pass as SMI/A-D/benchmark
+        // symbols; regression: a plain string entry was dropped by the
+        // object filter, so the reference was never fetched at all.
+        expect(axios.get.mock.calls.some(([, config]) =>
+            config.params.symbol === '^GSPC' && config.params.interval === '1d' && config.params.range === 'max',
+        )).toBe(true);
 
         act(() => { root.unmount(); });
         container.remove();
