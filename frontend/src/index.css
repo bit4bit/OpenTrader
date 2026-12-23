@@ -1352,6 +1352,41 @@ div[class*="tradingview"] {
   font-size: 11px;
 }
 
+/* Inline note editor, opened by double-clicking a position marker */
+.chart-marker.editing {
+  cursor: text;
+}
+
+.chart-marker-edit {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(30, 34, 45, 0.95);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 6px 10px;
+  width: max-content;
+  min-width: 200px;
+  max-width: 380px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  pointer-events: auto;
+  z-index: 2;
+}
+
+.chart-marker-edit .chart-note-textarea {
+  width: 100%;
+  min-height: 44px;
+}
+
+/* Label-anchored editor opens leftward above the axis label */
+.chart-marker.at-label .chart-marker-edit {
+  left: auto;
+  right: 0;
+  bottom: calc(100% + 6px);
+  transform: none;
+}
+
 /* Notes modal */
 .notes-modal-tag {
   background: #1e222d;

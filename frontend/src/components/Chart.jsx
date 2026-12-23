@@ -64,6 +64,7 @@ const Chart = ({
     indicatorResults = {},
     symbolInfo = null,
     positions = [],
+    onUpdatePosition,
     notes = [],
     replay = null
 }) => {
@@ -89,6 +90,7 @@ const Chart = ({
     // fresh identity per render would re-arm them forever (render loop).
     const chartPositions = React.useMemo(() => positionsForSymbol(positions, symbol), [positions, symbol]);
     const [positionPos, setPositionPos] = useState({});
+    const [editingPositionId, setEditingPositionId] = useState(null);
 
     const chartNotes = React.useMemo(() => notesForSymbol(notes, symbol), [notes, symbol]);
     const [notePos, setNotePos] = useState({});
@@ -799,6 +801,11 @@ const Chart = ({
         setPositionPos(next);
     }, [engineReady, chartPositions, chartTick, priceDecimals, displayPriceRows]);
 
+    const commitPositionNote = (id, note) => {
+        setEditingPositionId(null);
+        onUpdatePosition?.(id, { note });
+    };
+
     // Note markers: SVG circle above the pinned bar on the noteMarkers
     // layer, redrawn on every pan/zoom tick. Candles come from the
     // displayed rows (heikin/gap-filled) so the pin tracks what is
@@ -912,6 +919,7 @@ const Chart = ({
             if (!pos) return null;
             const time = positionTime(p.opened_at, interval);
             const color = positionColor(p);
+            const editing = editingPositionId === p.id;
             const tooltip = (
                 <div className="chart-marker-tooltip" style={{ borderColor: color }}>
                     {p.note && <div className="chart-marker-note">{p.note}</div>}
@@ -922,11 +930,41 @@ const Chart = ({
                     </div>
                 </div>
             );
+            const editor = editing && (
+                <div className="chart-marker-edit" style={{ borderColor: color }} onPointerDown={(e) => e.stopPropagation()}>
+                    <textarea
+                        autoFocus
+                        className="chart-note-textarea"
+                        defaultValue={p.note || ''}
+                        placeholder="Note"
+                        onBlur={(e) => commitPositionNote(p.id, e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Escape') e.target.blur();
+                            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                                e.preventDefault();
+                                e.target.blur();
+                            }
+                        }}
+                    />
+                </div>
+            );
+            const openEditor = () => {
+                if (onUpdatePosition && !editing) setEditingPositionId(p.id);
+            };
+            // The editor renders on one target only (circle preferred): two
+            // auto-focused textareas would blur each other and commit at
+            // once, closing the editor before it is usable.
+            const editorOnCircle = editing && !!pos.circle;
             const targets = [];
             if (pos.circle) {
                 targets.push(
-                    <div key={`${p.id}-circle`} className="chart-marker" style={{ left: pos.circle.x, top: pos.circle.y }}>
-                        {tooltip}
+                    <div
+                        key={`${p.id}-circle`}
+                        className={`chart-marker${editing ? ' editing' : ''}`}
+                        style={{ left: pos.circle.x, top: pos.circle.y }}
+                        onDoubleClick={openEditor}
+                    >
+                        {editorOnCircle ? editor : tooltip}
                     </div>
                 );
             }
@@ -934,13 +972,14 @@ const Chart = ({
                 targets.push(
                     <div
                         key={`${p.id}-label`}
-                        className="chart-marker at-label"
+                        className={`chart-marker at-label${editing && !editorOnCircle ? ' editing' : ''}`}
                         style={{
                             left: pos.label.x, top: pos.label.y,
                             width: pos.label.width, height: pos.label.height, margin: 0,
                         }}
+                        onDoubleClick={openEditor}
                     >
-                        {tooltip}
+                        {editing && !editorOnCircle ? editor : tooltip}
                     </div>
                 );
             }

@@ -231,6 +231,7 @@ function Workspace({ initialLayout, sessionId, saveLayout, sessionProps, customI
           onAddChart={() => setSymbolSearchMode('add')}
           scriptsById={customIndicators.scriptsById}
           positions={positionsState.positions}
+          onUpdatePosition={positionsState.updatePosition}
           notes={notesState.notes}
           onDatePick={handleDatePicked}
           refreshTick={chartRefreshTick}

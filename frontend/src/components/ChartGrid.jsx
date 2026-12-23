@@ -19,6 +19,7 @@ const ChartGrid = ({
     onAddChart,
     scriptsById,
     positions = [],
+    onUpdatePosition,
     notes = [],
     onDatePick,
     refreshTick = 0,
@@ -71,6 +72,7 @@ const ChartGrid = ({
                     onUpdate={onUpdate}
                     scriptsById={scriptsById}
                     positions={positions}
+                    onUpdatePosition={onUpdatePosition}
                     notes={notes}
                     onDatePick={onDatePick}
                     refreshTick={refreshTick}

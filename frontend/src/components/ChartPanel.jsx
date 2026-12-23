@@ -85,6 +85,7 @@ const ChartPanel = ({
     onUpdate,
     scriptsById,
     positions = [],
+    onUpdatePosition,
     notes = [],
     onDatePick,
     refreshTick = 0,
@@ -692,6 +693,7 @@ const ChartPanel = ({
                         indicatorResults={indicatorResults}
                         symbolInfo={symbolInfo}
                         positions={positions}
+                        onUpdatePosition={onUpdatePosition}
                         notes={notes}
                         replay={replay}
                     />
