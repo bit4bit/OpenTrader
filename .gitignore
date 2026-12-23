@@ -5,3 +5,4 @@ db.sqlite3
 *.log
 .env
 frontend/package-lock.json
+node_modules/
