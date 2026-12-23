@@ -9,10 +9,14 @@ export function usePositions(enabled) {
     useEffect(() => {
         if (!enabled) return;
         let cancelled = false;
-        axios.get('/api/positions/')
+        // Poll so positions created elsewhere (MCP, another tab) appear on
+        // open charts without a reload.
+        const load = () => axios.get('/api/positions/')
             .then(res => { if (!cancelled) setPositions(res.data); })
             .catch(err => console.warn('Failed to load positions:', err));
-        return () => { cancelled = true; };
+        load();
+        const refreshId = setInterval(load, 30000);
+        return () => { cancelled = true; clearInterval(refreshId); };
     }, [enabled]);
 
     const addPosition = useCallback((data) =>
