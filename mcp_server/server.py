@@ -297,12 +297,18 @@ async def update_preferences(
     return await api.update_preferences(session_token(ctx), **fields)
 
 
+def positions_for_symbol(positions, symbol):
+    wanted = symbol.upper()
+    return [p for p in positions if (p.get('symbol') or '').upper() == wanted]
+
+
 @mcp.tool()
 @api_tool
-async def list_positions(ctx: Context = None) -> list[dict]:
+async def list_positions(symbol: str | None = None, ctx: Context = None) -> list[dict]:
     """List the user's tracked positions (symbol, side, shares, price,
-    opened date, note)."""
-    return await api.list_positions(session_token(ctx))
+    opened date, note). Optionally filter by symbol (case-insensitive)."""
+    positions = await api.list_positions(session_token(ctx))
+    return positions_for_symbol(positions, symbol) if symbol else positions
 
 
 @mcp.tool()

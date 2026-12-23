@@ -92,6 +92,20 @@ class ChartsMatchingTests(TestCase):
         self.assertEqual(self.all_ids(symbol='AAPL', interval='1h'), ['a2'])
 
 
+class PositionsForSymbolTests(TestCase):
+    def test_filters_case_insensitively(self):
+        positions = [
+            {'symbol': 'AAPL', 'id': 1},
+            {'symbol': 'pf_solusd', 'id': 2},
+            {'symbol': 'MSFT', 'id': 3},
+            {'symbol': None, 'id': 4},
+        ]
+        ids = [p['id'] for p in server.positions_for_symbol(positions, 'aapl')]
+        self.assertEqual(ids, [1])
+        self.assertEqual(
+            [p['id'] for p in server.positions_for_symbol(positions, 'PF_SOLUSD')], [2])
+
+
 class WithLayoutSummaryTests(TestCase):
     def test_replaces_layout_with_summary(self):
         result = server.with_layout_summary({'id': 1, 'name': 'x', 'layout': {'charts': [{'symbol': 'AAPL'}]}})
