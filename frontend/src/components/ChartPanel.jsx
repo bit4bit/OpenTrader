@@ -18,8 +18,10 @@ import { INTRADAY_INTERVALS } from '../chart/timeFormat';
 import {
     replayTickMs,
     sliceReplayData,
-    nextReplayTime,
+    nextReplayBar,
+    prevReplayTime,
     replayCursorFor,
+    replayReachedStop,
     defaultReplayTime,
 } from '../chart/replay';
 import { SCRIPT_TYPES, isScriptPane, scriptPaneType } from '../Indicators/scripts';
@@ -147,11 +149,18 @@ const ChartPanel = ({
         // waits instead of jumping to the loaded window's first bar.
         const rows = dataRef.current;
         if (rows.length === 0 || rows[0].time > current.cursorTime) return;
-        const next = nextReplayTime(rows, current.cursorTime);
-        // No hidden bar left: the end of the loaded history. The clock
-        // stays armed — polling keeps fetching, so new bars reveal as
-        // they form and the replay continues into realtime.
-        if (next == null) return;
+        const next = nextReplayBar(rows, current.cursorTime, current.stopTime);
+        // No hidden bar left: the end of the loaded history, or the
+        // optional stop reached. Without a stop the clock stays armed —
+        // polling keeps fetching, so new bars reveal as they form and
+        // the replay continues into realtime; with one the playback
+        // ends at the stop and the bars after it stay hidden.
+        if (next == null) {
+            if (replayReachedStop(rows, current.cursorTime, current.stopTime)) {
+                onUpdate(chart.id, c => ({ replay: { ...c.replay, playing: false } }));
+            }
+            return;
+        }
         onUpdate(chart.id, c => ({ replay: { ...c.replay, cursorTime: next } }));
     }, [chart.id, onUpdate]);
 
@@ -165,9 +174,55 @@ const ChartPanel = ({
         return () => clearInterval(id);
     }, [replayActive, replayPlaying, replaySpeed, replayCursorTime, advanceReplay]);
 
+    // Stepping in either direction pauses the playback clock: a step
+    // while playing would fight the tick for the cursor.
+    const pauseReplay = useCallback(() => {
+        onUpdate(chart.id, c => ({ replay: { ...c.replay, playing: false } }));
+    }, [chart.id, onUpdate]);
+
     const stepReplay = useCallback(() => {
-        if (!replayRef.current?.playing) advanceReplay();
-    }, [advanceReplay]);
+        if (replayRef.current?.playing) pauseReplay();
+        advanceReplay();
+    }, [advanceReplay, pauseReplay]);
+
+    const rewindReplay = useCallback(() => {
+        const current = replayRef.current;
+        if (!current?.active) return;
+        const prev = prevReplayTime(dataRef.current, current.cursorTime);
+        if (prev == null) return;
+        if (current.playing) pauseReplay();
+        onUpdate(chart.id, c => ({ replay: { ...c.replay, cursorTime: prev } }));
+    }, [chart.id, pauseReplay, onUpdate]);
+
+    const toggleReplayPlay = useCallback(() => {
+        onUpdate(chart.id, c => ({ replay: { ...c.replay, playing: !c.replay.playing } }));
+    }, [chart.id, onUpdate]);
+
+    // Replay keyboard control on the active chart: Space play/pause,
+    // arrows step one bar in either direction. Skipped while the setup
+    // modal owns the keys or focus sits in an editable control.
+    useEffect(() => {
+        if (!replayActive || !isActive) return undefined;
+        const handleKeyDown = (e) => {
+            if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+            const target = e.target;
+            if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA'
+                || target?.tagName === 'SELECT' || target?.isContentEditable) return;
+            if (showReplaySetup) return;
+            if (e.key === ' ') {
+                e.preventDefault();
+                toggleReplayPlay();
+            } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                stepReplay();
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                rewindReplay();
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [replayActive, isActive, showReplaySetup, toggleReplayPlay, stepReplay, rewindReplay]);
 
     // A start older than the loaded window pulls the missing history in
     // until the replay start bar exists.
@@ -176,11 +231,11 @@ const ChartPanel = ({
         if (data[0].time > replayCursorTime) loadUntil(replayCursorTime);
     }, [replayActive, replayCursorTime, data, loadUntil]);
 
-    const startReplay = useCallback((time, speed) => {
+    const startReplay = useCallback((time, speed, stopTime = null) => {
         setShowReplaySetup(false);
         // Starting plays right away: the speed was already indicated in
         // the setup, so the chart moves from the picked point.
-        onUpdate(chart.id, { replay: { active: true, cursorTime: replayCursorFor(data, time), speed, playing: true } });
+        onUpdate(chart.id, { replay: { active: true, cursorTime: replayCursorFor(data, time), speed, playing: true, stopTime } });
     }, [chart.id, data, onUpdate]);
 
     const exitReplay = useCallback(() => {
@@ -702,8 +757,11 @@ const ChartPanel = ({
                     <ReplayBar
                         replay={replay}
                         interval={interval}
-                        atEnd={nextReplayTime(data, replay.cursorTime) == null}
-                        onTogglePlay={() => onUpdate(chart.id, c => ({ replay: { ...c.replay, playing: !c.replay.playing } }))}
+                        atStart={prevReplayTime(data, replay.cursorTime) == null}
+                        atEnd={nextReplayBar(data, replay.cursorTime, replay.stopTime) == null}
+                        stopReached={replayReachedStop(data, replay.cursorTime, replay.stopTime)}
+                        onRewind={rewindReplay}
+                        onTogglePlay={toggleReplayPlay}
                         onStep={stepReplay}
                         onSetSpeed={(speed) => onUpdate(chart.id, c => ({ replay: { ...c.replay, speed } }))}
                         onExit={exitReplay}
@@ -715,6 +773,7 @@ const ChartPanel = ({
                         data={data}
                         interval={interval}
                         initialTime={replayActive ? replayCursorTime : defaultReplayTime(data)}
+                        initialStopTime={replayActive ? replay?.stopTime ?? null : null}
                         pickedTime={replayPick}
                         initialSpeed={replaySpeed}
                         canPickDate

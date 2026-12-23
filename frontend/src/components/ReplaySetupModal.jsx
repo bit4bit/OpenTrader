@@ -4,19 +4,22 @@ import {
     parseReplayInput,
     replayInputValue,
     replayStartError,
+    replayStopError,
 } from '../chart/replay';
 import { INTRADAY_INTERVALS } from '../chart/timeFormat';
 
 // Start-point picker for bar replay: a date/time (UTC, like the chart's
-// time scale) and the playback speed. Everything before the picked bar
-// stays visible; the future reveals one bar at a time. The date can be
-// typed or picked by clicking a candle on the chart (the datePick
-// tool); while picking, the modal stays mounted but hidden so the typed
-// form state survives the round trip.
+// time scale) and the playback speed, plus an optional stop that pauses
+// the replay there instead of playing into realtime. Everything before
+// the picked bar stays visible; the future reveals one bar at a time.
+// The start date can be typed or picked by clicking a candle on the
+// chart (the datePick tool); while picking, the modal stays mounted but
+// hidden so the typed form state survives the round trip.
 const ReplaySetupModal = ({
     data,
     interval,
     initialTime = null,
+    initialStopTime = null,
     pickedTime = null,
     initialSpeed = 1,
     canPickDate = false,
@@ -26,6 +29,8 @@ const ReplaySetupModal = ({
     onClose,
 }) => {
     const [value, setValue] = useState(() => replayInputValue(initialTime));
+    const [stopEnabled, setStopEnabled] = useState(initialStopTime != null);
+    const [stopValue, setStopValue] = useState(() => replayInputValue(initialStopTime));
     const [speed, setSpeed] = useState(initialSpeed);
     const [error, setError] = useState(null);
     const inputRef = useRef(null);
@@ -57,7 +62,20 @@ const ReplaySetupModal = ({
             setError(message);
             return;
         }
-        onStart(time, speed);
+        let stopTime = null;
+        if (stopEnabled) {
+            if (!stopValue) {
+                setError('Enter a stop date or untick the stop');
+                return;
+            }
+            stopTime = parseReplayInput(stopValue);
+            const stopMessage = replayStopError(stopTime, time);
+            if (stopMessage) {
+                setError(stopMessage);
+                return;
+            }
+        }
+        onStart(time, speed, stopTime);
     };
 
     return (
@@ -80,6 +98,23 @@ const ReplaySetupModal = ({
                     )}
                 </label>
                 <label className="replay-modal-field">
+                    <span className="replay-modal-stop-toggle">
+                        <input
+                            type="checkbox"
+                            checked={stopEnabled}
+                            onChange={e => { setStopEnabled(e.target.checked); setError(null); }}
+                        />
+                        Stop at (UTC) — pause the replay there instead of playing into realtime
+                    </span>
+                    <input
+                        type="datetime-local"
+                        value={stopValue}
+                        disabled={!stopEnabled}
+                        onChange={e => { setStopValue(e.target.value); setError(null); }}
+                        onKeyDown={e => { if (e.key === 'Enter') start(); }}
+                    />
+                </label>
+                <label className="replay-modal-field">
                     Speed
                     <select
                         value={String(speed)}
@@ -98,6 +133,7 @@ const ReplaySetupModal = ({
                         ? 'Bars appear from this moment onward; the time matters.'
                         : 'Only the date matters on this timeframe; the time is ignored.'}
                     {' '}The chart shows everything up to that point and hides the future.
+                    {' '}With a stop, the replay pauses there instead of playing to the latest bar.
                 </div>
                 <div className="replay-modal-actions">
                     <button className="toolbar-btn primary" onClick={start}>Start replay</button>

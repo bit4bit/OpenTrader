@@ -151,4 +151,73 @@ describe('ChartPanel replay playback', () => {
         expect(chartNow().replay.cursorTime).toBe(BARS[119].time);
         expect(chartNow().replay.playing).toBe(true);
     });
+
+    it('controls the replay from the keyboard', async () => {
+        act(() => harness.setChartState(prev => ({
+            ...prev,
+            replay: { active: true, cursorTime: BARS[50].time, speed: 1, playing: false },
+        })));
+        const press = (key) => act(() => {
+            window.dispatchEvent(new KeyboardEvent('keydown', { key }));
+        });
+
+        press('ArrowRight');
+        expect(chartNow().replay.cursorTime).toBe(BARS[51].time);
+
+        press('ArrowLeft');
+        expect(chartNow().replay.cursorTime).toBe(BARS[50].time);
+
+        press(' ');
+        expect(chartNow().replay.playing).toBe(true);
+
+        // Stepping pauses the playback clock and applies the step.
+        press('ArrowRight');
+        expect(chartNow().replay.playing).toBe(false);
+        expect(chartNow().replay.cursorTime).toBe(BARS[51].time);
+    });
+
+    it('pauses the playback when the optional stop is reached', async () => {
+        // The cursor sits on the stop bar with the playback running: the
+        // next tick must end the playback instead of revealing the bars
+        // after the stop. (The jsdom fake clock only materializes one
+        // tick per commit — see the first test — so reaching the stop
+        // from further back is covered by nextReplayBar/replayReachedStop
+        // unit tests.)
+        act(() => harness.setChartState(prev => ({
+            ...prev,
+            replay: {
+                active: true,
+                cursorTime: BARS[52].time,
+                speed: 1,
+                playing: true,
+                stopTime: BARS[52].time,
+            },
+        })));
+
+        await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+        await act(async () => {});
+
+        expect(chartNow().replay.cursorTime).toBe(BARS[52].time);
+        expect(chartNow().replay.playing).toBe(false);
+    });
+
+    it('keeps playing while the optional stop is still ahead', async () => {
+        act(() => harness.setChartState(prev => ({
+            ...prev,
+            replay: {
+                active: true,
+                cursorTime: BARS[50].time,
+                speed: 1,
+                playing: true,
+                stopTime: BARS[52].time,
+            },
+        })));
+
+        await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+        await act(async () => {});
+
+        // The stop only caps the reveal, it does not pause early.
+        expect(chartNow().replay.cursorTime).toBe(BARS[51].time);
+        expect(chartNow().replay.playing).toBe(true);
+    });
 });

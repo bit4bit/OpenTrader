@@ -4,6 +4,10 @@ import {
     replayTickMs,
     sliceReplayData,
     nextReplayTime,
+    prevReplayTime,
+    nextReplayBar,
+    replayReachedStop,
+    replayStopError,
     replayCursorFor,
     replayStartError,
     defaultReplayTime,
@@ -57,6 +61,80 @@ describe('nextReplayTime', () => {
         expect(nextReplayTime(rows, 999)).toBeNull();
         expect(nextReplayTime([], 100)).toBeNull();
         expect(nextReplayTime(rows, null)).toBeNull();
+    });
+});
+
+describe('prevReplayTime', () => {
+    const rows = bars([100, 200, 300, 400]);
+
+    it('is the bar before the cursor', () => {
+        expect(prevReplayTime(rows, 300)).toBe(200);
+        expect(prevReplayTime(rows, 350)).toBe(200);
+    });
+
+    it('is null at the start of the loaded history, and while the cursor precedes it', () => {
+        expect(prevReplayTime(rows, 100)).toBeNull();
+        expect(prevReplayTime(rows, 50)).toBeNull();
+        expect(prevReplayTime([], 100)).toBeNull();
+        expect(prevReplayTime(rows, null)).toBeNull();
+    });
+});
+
+describe('nextReplayBar', () => {
+    const rows = bars([100, 200, 300, 400]);
+
+    it('matches nextReplayTime without a stop', () => {
+        expect(nextReplayBar(rows, 200, null)).toBe(300);
+        expect(nextReplayBar(rows, 400, null)).toBeNull();
+    });
+
+    it('reveals the stop bar itself, then stops', () => {
+        expect(nextReplayBar(rows, 200, 350)).toBe(300);
+        expect(nextReplayBar(rows, 300, 350)).toBeNull();
+    });
+
+    it('continues past a stop bar that the cursor already passed', () => {
+        expect(nextReplayBar(rows, 400, 350)).toBeNull();
+    });
+
+    it('reveals a stop sitting exactly on a bar', () => {
+        expect(nextReplayBar(rows, 200, 300)).toBe(300);
+        expect(nextReplayBar(rows, 300, 300)).toBeNull();
+    });
+});
+
+describe('replayReachedStop', () => {
+    const rows = bars([100, 200, 300, 400]);
+
+    it('is false without a stop', () => {
+        expect(replayReachedStop(rows, 400, null)).toBe(false);
+    });
+
+    it('is true on the last bar at or before the stop, with bars beyond it', () => {
+        expect(replayReachedStop(rows, 300, 350)).toBe(true);
+    });
+
+    it('is false while the stop bar is still ahead', () => {
+        expect(replayReachedStop(rows, 200, 350)).toBe(false);
+    });
+
+    it('is false when the loaded history ends before the stop', () => {
+        expect(replayReachedStop(rows, 400, 450)).toBe(false);
+    });
+});
+
+describe('replayStopError', () => {
+    it('accepts no stop', () => {
+        expect(replayStopError(null, 200)).toBeNull();
+    });
+
+    it('rejects a stop at or before the start', () => {
+        expect(replayStopError(200, 200)).toBe('The stop must come after the start');
+        expect(replayStopError(100, 200)).toBe('The stop must come after the start');
+    });
+
+    it('accepts a stop after the start', () => {
+        expect(replayStopError(300, 200)).toBeNull();
     });
 });
 

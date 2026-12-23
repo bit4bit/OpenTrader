@@ -29,6 +29,42 @@ export function nextReplayTime(rows, cursorTime) {
     return next ? next.time : null;
 }
 
+// Time of the bar before the cursor — what one rewind step goes back to.
+// Null at the start of the loaded history, and while the cursor sits
+// before it waiting for older bars to load.
+export function prevReplayTime(rows, cursorTime) {
+    if (!rows || rows.length === 0 || cursorTime == null) return null;
+    const index = indexOfTime(rows, cursorTime);
+    return index > 0 ? rows[index - 1].time : null;
+}
+
+// The next bar the replay may reveal, capped by the optional stop: null
+// once revealing would cross the stop, so the bars after it stay hidden.
+export function nextReplayBar(rows, cursorTime, stopTime) {
+    const next = nextReplayTime(rows, cursorTime);
+    if (next == null || stopTime == null || next <= stopTime) return next;
+    return null;
+}
+
+// True when the cursor sits on the last bar at or before the optional
+// stop while later bars exist: the replay has played everything the
+// stop allows and the playback must end here.
+export function replayReachedStop(rows, cursorTime, stopTime) {
+    if (stopTime == null) return false;
+    const next = nextReplayTime(rows, cursorTime);
+    return next != null && next > stopTime;
+}
+
+// Stop-time validation; null when the stop is usable. No stop (null)
+// replays into realtime.
+export function replayStopError(stopTime, startTime) {
+    if (stopTime == null) return null;
+    if (startTime != null && stopTime <= startTime) {
+        return 'The stop must come after the start';
+    }
+    return null;
+}
+
 // Cursor to store for a wanted start time: the bar the chart will sit
 // on. A time older than the loaded history keeps the raw time — the
 // missing bars load around it, and it slices to nothing until they do.

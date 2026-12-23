@@ -2615,6 +2615,27 @@ div[class*="tradingview"] {
   border-color: var(--accent);
 }
 
+.replay-modal-stop-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.replay-modal-stop-toggle input[type="checkbox"] {
+  width: 13px;
+  height: 13px;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.replay-modal-field input:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .replay-modal-hint {
   font-size: 11px;
   color: var(--text-dim);

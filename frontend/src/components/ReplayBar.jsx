@@ -2,23 +2,33 @@ import React from 'react';
 import { REPLAY_SPEEDS } from '../chart/replay';
 import { formatCrosshairTime } from '../chart/timeFormat';
 
-// Playback controls over a chart tile in replay: play/pause, step one
-// bar, speed, the cursor's time, and exit. At the end of the loaded
-// history playing keeps the clock armed: new bars reveal as they form.
-const ReplayBar = ({ replay, interval, atEnd, onTogglePlay, onStep, onSetSpeed, onExit }) => (
+// Playback controls over a chart tile in replay: back and forward one
+// bar (stepping pauses the playback), play/pause, speed, the cursor's
+// time, and exit. At the end of the loaded history playing keeps the
+// clock armed: new bars reveal as they form. An optional stop pauses
+// the playback once the cursor reaches it.
+const ReplayBar = ({ replay, interval, atStart, atEnd, stopReached, onRewind, onTogglePlay, onStep, onSetSpeed, onExit }) => (
     <div className="replay-bar">
         <button
             className="replay-bar-btn"
+            onClick={onRewind}
+            disabled={atStart}
+            title="Back one bar (←)"
+        >
+            ⏮
+        </button>
+        <button
+            className="replay-bar-btn"
             onClick={onTogglePlay}
-            title={replay.playing ? 'Pause' : 'Play forward'}
+            title={replay.playing ? 'Pause (Space)' : 'Play forward (Space)'}
         >
             {replay.playing ? '⏸' : '▶'}
         </button>
         <button
             className="replay-bar-btn"
             onClick={onStep}
-            disabled={replay.playing}
-            title="Reveal one bar"
+            disabled={atEnd}
+            title="Reveal one bar (→)"
         >
             ⏭
         </button>
@@ -35,7 +45,11 @@ const ReplayBar = ({ replay, interval, atEnd, onTogglePlay, onStep, onSetSpeed, 
         <span className="replay-bar-time" title="Replay cursor">
             {formatCrosshairTime(replay.cursorTime, interval)}
         </span>
-        {atEnd && (
+        {stopReached ? (
+            <span className="replay-bar-time" title="Replay stop reached — the bars after it stay hidden">
+                ⏹ stop
+            </span>
+        ) : atEnd && (
             <span className="replay-bar-time" title="No hidden bars left; new bars reveal as they form">
                 ⦿ latest
             </span>
