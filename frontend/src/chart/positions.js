@@ -1,15 +1,17 @@
 // Pure geometry for tracked positions. Every chart of the symbol — on any
 // timeframe — shows a full-width dashed price line at the entry price with
 // a price label on the axis; the circle marker (with the B/S letter) sits
-// at the entry bar when that bar is on the visible time scale, at the
-// right edge when the position has no date, and is omitted when the entry
-// bar is off-screen. The circle yields to the entry candle: when the
-// price level falls on the candle it drops below the candle's low, tied
-// back to the price line with a short connector.
+// on the bar containing the entry time when that bar is on the visible
+// time scale (weekly bars are stamped Monday and monthly bars at the
+// month start, so mid-period entry times ride the period's bar; entries
+// before the loaded history have no bar and the circle stays hidden), at
+// the right edge when the position has no date. The circle yields to the
+// entry candle: when the price level falls on the candle it drops below
+// the candle's low, tied back to the price line with a short connector.
 // ctx = { timeToX, priceToY, width, interval, formatPrice, candles }
 
 import { INTRADAY_INTERVALS } from './timeFormat';
-import { findNearestBar } from './barSearch';
+import { barAtOrBefore } from './barSearch';
 import { line, rect, circle, text } from './drawingGeometry';
 
 export const POSITION_BUY_COLOR = '#089981';
@@ -44,15 +46,23 @@ const priceY = (position, ctx) => {
     return (y === null || y === undefined) ? null : y;
 };
 
+// The bar the entry rides on: the last bar at or before the entry time.
+// Weekly/monthly bars are stamped at the period start and market-closed
+// times have no bar of their own, so containing-bar lookup is what makes
+// the marker resolve on every timeframe.
+function positionBar(position, ctx) {
+    const time = positionTime(position.opened_at, ctx.interval);
+    if (time == null) return null;
+    return barAtOrBefore(ctx.candles || [], time);
+}
+
 // Circle y: the price level, unless that level falls on the entry candle
 // (within marker reach of its high-low span) — then below the candle's
 // low, so the circle never covers the candles.
 function markerY(position, ctx) {
     const levelY = priceY(position, ctx);
     if (levelY === null) return null;
-    const time = positionTime(position.opened_at, ctx.interval);
-    const nearest = time == null ? null : findNearestBar(ctx.candles || [], time);
-    const bar = nearest ? (ctx.candles || []).find(c => c.time === nearest.time) : null;
+    const bar = positionBar(position, ctx);
     if (!bar || bar.low == null || bar.high == null) return levelY;
     const lowY = ctx.priceToY(bar.low);
     const highY = ctx.priceToY(bar.high);
@@ -79,12 +89,14 @@ export function positionLabelRect(position, ctx) {
 
 // Circle position, or null when there is nothing to point at: undated
 // positions pin to the right edge; dated positions resolve only when the
-// entry bar maps inside the viewport.
+// bar containing the entry time maps inside the viewport.
 export function positionScreenPos(position, ctx) {
     const y = markerY(position, ctx);
     if (y === null) return null;
     if (!position.opened_at) return { x: ctx.width - MARKER_RADIUS, y };
-    const x = ctx.timeToX(positionTime(position.opened_at, ctx.interval));
+    const bar = positionBar(position, ctx);
+    if (!bar) return null;
+    const x = ctx.timeToX(bar.time);
     if (x === null || x === undefined || x < MARKER_RADIUS || x > ctx.width - MARKER_RADIUS) return null;
     return { x, y };
 }

@@ -1,11 +1,33 @@
 import { describe, it, expect } from 'vitest';
-import { findNearestBar } from '../barSearch';
+import { findNearestBar, barAtOrBefore } from '../barSearch';
 
 const bars = [
     { time: 10, close: 100 },
     { time: 20, close: 200 },
     { time: 30, close: 300 },
 ];
+
+describe('barAtOrBefore', () => {
+    it('returns null for empty data', () => {
+        expect(barAtOrBefore([], 15)).toBeNull();
+    });
+
+    it('returns null when the time precedes every bar', () => {
+        expect(barAtOrBefore(bars, 5)).toBeNull();
+    });
+
+    it('finds exact matches', () => {
+        expect(barAtOrBefore(bars, 20)).toEqual({ time: 20, close: 200 });
+    });
+
+    it('rides the containing bar for mid-period times', () => {
+        expect(barAtOrBefore(bars, 25)).toEqual({ time: 20, close: 200 });
+    });
+
+    it('clamps to the last bar past the end', () => {
+        expect(barAtOrBefore(bars, 999)).toEqual({ time: 30, close: 300 });
+    });
+});
 
 describe('findNearestBar', () => {
     it('returns null for empty data', () => {

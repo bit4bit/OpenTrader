@@ -117,6 +117,35 @@ describe('positionScreenPos', () => {
     it('is null when the price cannot be projected', () => {
         expect(positionScreenPos({ price: 100, opened_at: null }, ctx({ priceToY: () => null }))).toBeNull();
     });
+
+    it('rides the bar containing the entry time on every timeframe', () => {
+        // An intraday typed time between bars, a mid-week time on a weekly
+        // chart (bars stamped Monday) and an entry past the last loaded
+        // bar all ride the containing bar.
+        const intraday = ctx({ interval: '15m' });
+        expect(positionScreenPos(
+            { price: 100, opened_at: '2026-01-02T00:37:00Z' }, intraday
+        ).x).toBe(intraday.timeToX(ENTRY_BAR_TIME));
+        const weekly = ctx({
+            interval: '1wk',
+            candles: [
+                { time: ENTRY_BAR_TIME - 4 * 86400, high: 108, low: 84 },
+                { time: ENTRY_BAR_TIME + 3 * 86400, high: 112, low: 95 },
+            ],
+        });
+        expect(positionScreenPos(
+            { price: 100, opened_at: '2026-01-02T14:30:00Z' }, weekly
+        ).x).toBe(weekly.timeToX(ENTRY_BAR_TIME - 4 * 86400));
+        expect(positionScreenPos(
+            { price: 100, opened_at: '2026-01-04T00:00:00Z' }, ctx()
+        ).x).toBe(ctx().timeToX(ENTRY_BAR_TIME + 86400));
+    });
+
+    it('is null when the entry time precedes the loaded history', () => {
+        expect(positionScreenPos(
+            { price: 100, opened_at: '2025-12-30T00:00:00Z' }, ctx()
+        )).toBeNull();
+    });
 });
 
 describe('positionLabelRect', () => {
