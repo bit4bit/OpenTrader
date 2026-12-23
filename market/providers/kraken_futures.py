@@ -20,6 +20,19 @@ INTERVALS = {
 # dated futures, which we don't chart.
 PERPETUAL_PREFIXES = ('PF_', 'PI_')
 
+# The charts API answers at most this many candles per call, oldest-first
+# from `from`; longer windows must be paged forward or their tail is lost.
+PAGE_SIZE = 2000
+
+RESOLUTION_SECONDS = {
+    '1m': 60, '5m': 300, '15m': 900, '30m': 1800,
+    '1h': 3600, '4h': 14400, '1d': 86400, '1w': 604800,
+}
+
+# Safety valve against a misbehaving API; generous enough that real
+# windows (a month of 1m bars is ~23 pages) never reach it.
+MAX_PAGES = 100
+
 
 class KrakenFuturesMarketProvider(MarketDataProvider):
     """Kraken Futures public API: crypto perpetuals, no key required."""
@@ -63,11 +76,40 @@ class KrakenFuturesMarketProvider(MarketDataProvider):
         resolution = INTERVALS.get(interval)
         if resolution is None:
             return pd.DataFrame()
-        params = {'from': int(start)} if start else None
-        payload = self._get(f'/api/charts/v1/trade/{symbol}/{resolution}', params)
-        candles = payload.get('candles', [])
+        if start:
+            candles = self._paged_candles(symbol, resolution, int(start), end)
+        else:
+            payload = self._get(f'/api/charts/v1/trade/{symbol}/{resolution}')
+            candles = payload.get('candles', [])
         if not candles:
             return pd.DataFrame()
+        return self._candles_frame(candles, end)
+
+    def _paged_candles(self, symbol, resolution, start, end):
+        """Candles in [start, end), walking forward page by page: a page
+        starts at `from`, so the next page begins one slot past the last
+        candle already collected."""
+        slot = RESOLUTION_SECONDS[resolution]
+        candles = []
+        page_from = start
+        for _ in range(MAX_PAGES):
+            payload = self._get(f'/api/charts/v1/trade/{symbol}/{resolution}',
+                                {'from': page_from})
+            batch = payload.get('candles', [])
+            if not batch:
+                break
+            candles.extend(batch)
+            last = batch[-1]['time'] / 1000
+            if (end is not None and last >= int(end)) or len(batch) < PAGE_SIZE:
+                break
+            page_from = int(last) + slot
+        else:
+            logger.warning(
+                'Kraken Futures history for %s %s stopped at the page cap '
+                '(%s candles, through %s)', symbol, resolution, len(candles), last)
+        return candles
+
+    def _candles_frame(self, candles, end):
         df = pd.DataFrame(candles)
         df = df.astype({'open': float, 'high': float, 'low': float, 'close': float, 'volume': float})
         df = df.rename(columns={'open': 'Open', 'high': 'High', 'low': 'Low', 'close': 'Close', 'volume': 'Volume'})
